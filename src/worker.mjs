@@ -1,4 +1,5 @@
 import {validMint,TOKEN_PROGRAMS,cleanText,parsePools,poolTokenLabel,parseVol,parseIndexVol,parseOnchain,parseHolders,parseMarketBenchmark,makeSignals} from './metrics.mjs';
+import {credit,reportAttribution,usedProviders} from '../public/attribution.js';
 
 const CG='https://api.coingecko.com/api/v3', CGPRO='https://pro-api.coingecko.com/api/v3', GT='https://api.geckoterminal.com/api/v2', RPC='https://api.mainnet-beta.solana.com';
 const cache=new Map(),limits=new Map();
@@ -53,7 +54,7 @@ async function safeJson(fetcher,url,init={}){
 const causes={timeout:'request timed out',invalid_json:'invalid provider response',runtime_binding:'runtime fetch binding unavailable',network:'network unavailable'};
 function desc(res){return res.status===429?'rate limited':res.status===401||res.status===403?'access unavailable':res.status===404?'not indexed':(res.status===0?(causes[res.cause]||'network unavailable'):res.status===200?'provider method unavailable':'upstream unavailable');}
 const cgDocs='https://docs.coingecko.com/demo/reference/';
-const rpcDocs='https://solana.com/docs/rpc/http/';
+const rpcDocs='https://solana.com/developers/docs/rpc/http/';
 async function generate(mint,env,fetcher,now){
   const cfg=setup(env), warnings=[];
   const networkPath='/networks/solana',poolListPath=networkPath+'/tokens/'+mint+'/pools?include=base_token%2Cquote_token%2Cdex&page=1',infoPath=networkPath+'/tokens/'+mint+'/info';
@@ -98,8 +99,13 @@ async function generate(mint,env,fetcher,now){
   }
   if(accountRes.ok&&account?.value===null&&!market.pools.length&&!supply?.value&&benchmarkRes.data?.platforms?.solana!==mint)return {error:[404,'MINT_NOT_FOUND','No account exists for this address on Solana mainnet.']};
   const onchain=parseOnchain(account,supply,largestRes.ok?largestRes.data:null);
-  const indexedHolders=parseHolders(infoRes.ok?infoRes.data:null,mint);
-  indexedHolders.provider=infoRes.ok?core.label:null;
+  const infoData=infoRes.ok?infoRes.data?.data:null, info=infoData?.attributes, expectedId='solana_'+mint;
+  // A missing address or ID is allowed if the other matches; a contradiction is not.
+  const verifiedInfo=info&&(info.address===mint||infoData.id===expectedId)
+    &&(typeof info.address!=='string'||info.address===mint)
+    &&(typeof infoData.id!=='string'||infoData.id===expectedId)?info:null;
+  const indexedHolders=parseHolders(verifiedInfo?infoRes.data:null,mint);
+  indexedHolders.provider=[indexedHolders.top10SharePct,indexedHolders.count,indexedHolders.updatedAt].some(x=>x!==null)?core.label:null;
   if(accountRes.ok&&account?.value===null)warnings.push('No current mint account returned by Solana mainnet; index or market evidence may refer to an older record.');
   if(!accountRes.ok)warnings.push('Solana mint metadata: '+desc(accountRes)+'. Authority status is unknown.');
   if(!supplyRes.ok)warnings.push('Dedicated Solana supply RPC: '+desc(supplyRes)+'. Parsed mint supply is used when available.');
@@ -108,7 +114,7 @@ async function generate(mint,env,fetcher,now){
   if(onchain.tokenProgram==='Token-2022')warnings.push('Token-2022 mint: extension-specific transfer restrictions and fees are outside this report.');
   let vol={...parseVol(volRes.ok?volRes.data:null,now),source:'pool',sourceLabel:core.label+' · dominant observed pool candles'};
   if(!volRes.ok)vol.reason=lead?'Hourly OHLCV '+desc(volRes)+'.':'No observed pool with a positive known reserve.';
-  const info=infoRes.data?.data?.attributes, cgValid=benchmarkRes.ok&&benchmarkRes.data?.platforms?.solana===mint;
+  const cgValid=benchmarkRes.ok&&benchmarkRes.data?.platforms?.solana===mint;
   const cgId=cgValid&&/^[a-z0-9][a-z0-9-]{0,119}$/.test(benchmarkRes.data.id||'')?benchmarkRes.data.id:null;
   if(vol.pct===null&&cgId&&goodPools&&infoRes.status!==429&&(volRes.ok||volRes.status===404)){
     const history=await cg('/coins/'+cgId+'/market_chart?vs_currency=usd&days=2');
@@ -121,27 +127,51 @@ async function generate(mint,env,fetcher,now){
     }
   }
   if(vol.pct===null)warnings.push('Volatility unavailable. '+vol.reason);
-  const token=poolTokenLabel(goodPools?core.p.data:null,mint);
-  const verifiedInfo=info?.address===mint||infoRes.data?.data?.id==='solana_'+mint?info:null;
-  token.name=cleanText(cgValid?benchmarkRes.data.name:null)||cleanText(verifiedInfo?.name)||token.name;
-  token.symbol=cleanText(cgValid?benchmarkRes.data.symbol:null,30)||cleanText(verifiedInfo?.symbol,30)||token.symbol;
+  const fromPools=poolTokenLabel(goodPools?core.p.data:null,mint);
+  function metadata(key,max){
+    for(const [value,provider,source] of [
+      [cleanText(cgValid?benchmarkRes.data[key]:null,max),'CoinGecko','index'],
+      [cleanText(verifiedInfo?.[key],max),core.label,'info'],
+      [fromPools[key],core.label,'pools']
+    ])if(value)return {value,provider,source};
+    return {value:null,provider:null,source:null};
+  }
+  const name=metadata('name',120), symbol=metadata('symbol',30);
+  const token={name:name.value,symbol:symbol.value,nameProvider:name.provider,symbolProvider:symbol.provider,displayNameProvider:name.provider??symbol.provider};
   const bench=parseMarketBenchmark(cgValid?benchmarkRes.data:null,mint,lead?.priceUsd);
   if(!bench.coingeckoPriceUsd)warnings.push('CoinGecko v3 cross-market USD benchmark unavailable for this mint; no benchmark from a different token is substituted.');
   if(bench.updatedAt&&now-Date.parse(bench.updatedAt)>3600e3){bench.deltaPct=null;warnings.push('CoinGecko benchmark is older than one hour; price divergence suppressed.');}
   if(bench.updatedAt&&Date.parse(bench.updatedAt)-now>300e3){bench.deltaPct=null;warnings.push('CoinGecko benchmark timestamp is unexpectedly in the future; price divergence suppressed.');}
   if(bench.deltaPct!==null&&!bench.updatedAt){bench.deltaPct=null;warnings.push('Benchmark has no source update time; price divergence suppressed.');}
   const coverage={market:market.poolCount>0&&market.liquidityUsd!==null,volatility:vol.pct!==null,onchain:onchain.tokenProgram!==null&&onchain.supply!==null,concentration:onchain.top10AccountSharePct!==null||indexedHolders.top10SharePct!==null};
-  const sources=[
-    {label:'CoinGecko · cross-market price',url:cgValid&&/^[a-z0-9-]+$/.test(benchmarkRes.data.id||'')?'https://www.coingecko.com/en/coins/'+benchmarkRes.data.id:'https://www.coingecko.com/en/api'},
-    {label:core.label+' · sampled Solana pools',url:core.label==='GeckoTerminal'?'https://www.geckoterminal.com/solana/tokens/'+mint:cgDocs+'top-pools-contract-address'},
-    {label:'Solana mainnet · mint record',url:'https://explorer.solana.com/address/'+mint},
-    {label:'Solana RPC · token-account distribution',url:rpcDocs+'gettokenlargestaccounts'}
-  ];
-  if(vol.source==='coingecko_index')sources.push({label:'CoinGecko · historical cross-market USD quotes',url:cgDocs+'coins-id-market-chart'});
-  if(lead)sources.push({label:core.label+' · dominant pool and OHLCV',url:lead.url});
-  if(indexedHolders.top10SharePct!==null)sources.push({label:core.label+' · indexed holders',url:core.label==='GeckoTerminal'?'https://www.geckoterminal.com/solana/tokens/'+mint:cgDocs+'token-info-contract-address'});
   const signals=makeSignals(market,vol,onchain,indexedHolders);
-  return {mint,observedAt:new Date(now).toISOString(),token,market,volatility:vol,onchain,indexedHolders,benchmark:bench,warnings,coverage,signals,sources,disclaimer:'Observed market and ledger indicators, not a token safety guarantee, audit, trade signal, or investment advice.'};
+  const report={mint,observedAt:new Date(now).toISOString(),token,market,volatility:vol,onchain,indexedHolders,benchmark:bench,warnings,coverage,signals};
+  const bySection=reportAttribution(report);
+  const sources=[];
+  const gtToken='https://www.geckoterminal.com/solana/tokens/'+mint;
+  const indexURL=cgId?'https://www.coingecko.com/en/coins/'+cgId:credit.coingecko.url;
+  const onchainProvider=core.label==='GeckoTerminal'?'geckoterminal':'coingecko';
+  const onchainPools=onchainProvider==='geckoterminal'?gtToken:cgDocs+'top-pools-contract-address';
+  const onchainInfo=onchainProvider==='geckoterminal'?gtToken:cgDocs+'token-info-contract-address';
+  const source=(provider,section,label,url)=>sources.push({provider,section,label,url});
+  for(const method of new Set([name.source,symbol.source].filter(Boolean))){
+    if(method==='index')source('coingecko','token','CoinGecko · verified token label',indexURL);
+    if(method==='info')source(onchainProvider,'token',core.label+' · verified token label',onchainInfo);
+    if(method==='pools')source(onchainProvider,'token',core.label+' · included token label from pool response',onchainPools);
+  }
+  if(bySection.benchmarkIndex)source('coingecko','benchmarkIndex',bench.coingeckoPriceUsd!==null?'CoinGecko · cross-market price':'CoinGecko · benchmark source timestamp',indexURL);
+  if(bySection.market)source(bySection.market,'market',core.label+' · sampled Solana pools',onchainPools);
+  if(bySection.benchmarkPool)source(bySection.benchmarkPool,'benchmarkPool',core.label+' · dominant sampled pool price',onchainProvider==='geckoterminal'?lead.url:onchainPools);
+  if(bySection.volatility)source(bySection.volatility,'volatility',vol.source==='coingecko_index'?'CoinGecko · historical cross-market USD quotes':core.label+' · dominant pool candles',vol.source==='coingecko_index'?cgDocs+'coins-id-market-chart':onchainProvider==='geckoterminal'?lead.url:cgDocs+'pool-ohlcv-contract-address');
+  if(bySection.indexed)source(bySection.indexed,'indexed',core.label+' · indexed holder evidence',onchainInfo);
+  if(onchain.tokenProgram!==null)source('solana','rpc','Solana mainnet · mint record','https://explorer.solana.com/address/'+mint);
+  else if(onchain.slot!==null&&supply?.context?.slot==null)source('solana','rpc','Solana RPC · account read context',rpcDocs+'getaccountinfo');
+  const directAmount=onchain.supply!==null&&supply?.value?.amount!=null;
+  if(directAmount||(onchain.decimals!==null&&supply?.value?.decimals!=null)||(onchain.slot!==null&&supply?.context?.slot!=null))
+    source('solana','rpc',directAmount?'Solana RPC · mint supply read':'Solana RPC · supply precision or read context',rpcDocs+'gettokensupply');
+  if(onchain.largestAccountsSlot!==null||onchain.largestAccounts.length)source('solana','rpc',onchain.top10AccountSharePct!==null?'Solana RPC · token-account distribution':'Solana RPC · largest-accounts read context only',rpcDocs+'gettokenlargestaccounts');
+  const providers=usedProviders(report).map(id=>({id,...credit[id]}));
+  return {...report,attribution:{bySection,providers},sources,disclaimer:'Observed market and ledger indicators, not a token safety guarantee, audit, trade signal, or investment advice.'};
 }
 export async function handleRequest(request,env={},deps={}){
   const url=new URL(request.url), path=url.pathname;
