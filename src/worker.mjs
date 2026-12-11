@@ -6,7 +6,11 @@ let active=0;
 const TTL=120000, MAX_CACHE=192;
 const apiHeaders={'Content-Type':'application/json; charset=utf-8','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Cache-Control':'no-store'};
 function reply(data,status=200){return new Response(JSON.stringify(data),{status,headers:apiHeaders});}
-function fail(status,code,message){return reply({error:{code,message}},status);}
+function fail(status,code,message,extraHeaders={}){
+  const result=reply({error:{code,message}},status);
+  for(const [name,value] of Object.entries(extraHeaders))result.headers.set(name,value);
+  return result;
+}
 function bounded(map,key,value,max){if(!map.has(key)&&map.size>=max)map.delete(map.keys().next().value);map.set(key,value);}
 function allow(k,now){let p=limits.get(k);if(!p||p.t+60000<=now){p={t:now,n:0};bounded(limits,k,p,256)}return ++p.n<=18;}
 function setup(env){
@@ -22,7 +26,10 @@ function setup(env){
 async function safeJson(fetcher,url,init={}){
   const ac=new AbortController();const timer=setTimeout(()=>ac.abort(),15000);
   try{
-    const r=await fetcher(url,{...init,redirect:'error',signal:ac.signal,headers:{accept:'application/json',...(init.headers||{})}});
+    // Older workerd compatibility dates reject 'error' before sending any request.
+    // Manual mode plus discarding all 3xx prevents any credential-bearing redirect.
+    const r=await fetcher(url,{...init,redirect:'manual',signal:ac.signal,headers:{accept:'application/json',...(init.headers||{})}});
+    if(r.type==='opaqueredirect'||(r.status>=300&&r.status<400)){await r.body?.cancel();return {ok:false,status:502};}
     if(!r.ok)return {ok:false,status:r.status};
     const len=Number(r.headers?.get?.('content-length')||0);if(len>2097152)return {ok:false,status:502};
     // Read a bounded body even when no Content-Length was supplied.
@@ -148,7 +155,7 @@ export async function handleRequest(request,env={},deps={}){
   const store=deps.cache||(deps.fetch?null:cache);
   const cached=store?.get(mint);if(cached&&now-cached.t<TTL)return reply(cached.result);
   const ip=request.headers.get('cf-connecting-ip')||request.headers.get('x-radar-client')||'local';
-  if(!deps.fetch&&(!allow(ip,now)||active>=12))return fail(429,'BUSY','Read budget reached; wait a minute before requesting another mint.');
+  if(!deps.fetch&&(!allow(ip,now)||active>=12))return fail(429,'BUSY','Read budget reached; wait a minute before requesting another mint.',{'Retry-After':'60'});
   const tracked=!deps.fetch;if(tracked)active++;
   try{
     // Keep the native fetch receiver; only plain report data, never in-flight I/O, is shared across requests.
