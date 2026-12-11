@@ -1,7 +1,8 @@
 import {validMint,TOKEN_PROGRAMS,cleanText,parsePools,poolTokenLabel,parseVol,parseIndexVol,parseOnchain,parseHolders,parseMarketBenchmark,makeSignals} from './metrics.mjs';
 
 const CG='https://api.coingecko.com/api/v3', CGPRO='https://pro-api.coingecko.com/api/v3', GT='https://api.geckoterminal.com/api/v2', RPC='https://api.mainnet-beta.solana.com';
-const cache=new Map(),pending=new Map(),limits=new Map();
+const cache=new Map(),limits=new Map();
+let active=0;
 const TTL=120000, MAX_CACHE=192;
 const apiHeaders={'Content-Type':'application/json; charset=utf-8','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Cache-Control':'no-store'};
 function reply(data,status=200){return new Response(JSON.stringify(data),{status,headers:apiHeaders});}
@@ -34,9 +35,16 @@ async function safeJson(fetcher,url,init={}){
     if(Number.isInteger(upstreamCode)&&upstreamCode>=400&&upstreamCode<=599)return {ok:false,status:upstreamCode};
     if(Array.isArray(data?.errors)&&data.errors.length)return {ok:false,status:502};
     return {ok:true,status:r.status,data};
-  }catch{return {ok:false,status:0}}finally{clearTimeout(timer)}
+  }catch(err){
+    const cause=ac.signal.aborted?'timeout'
+      :err?.name==='SyntaxError'?'invalid_json'
+      :err?.name==='TypeError'&&typeof err.message==='string'&&/illegal invocation/i.test(err.message)?'runtime_binding'
+      :'network';
+    return {ok:false,status:0,cause};
+  }finally{clearTimeout(timer)}
 }
-function desc(res){return res.status===429?'rate limited':res.status===401||res.status===403?'access unavailable':res.status===404?'not indexed':res.status===0?'network or timeout':res.status===200?'provider method unavailable':'upstream unavailable';}
+const causes={timeout:'request timed out',invalid_json:'invalid provider response',runtime_binding:'runtime fetch binding unavailable',network:'network unavailable'};
+function desc(res){return res.status===429?'rate limited':res.status===401||res.status===403?'access unavailable':res.status===404?'not indexed':(res.status===0?(causes[res.cause]||'network unavailable'):res.status===200?'provider method unavailable':'upstream unavailable');}
 const cgDocs='https://docs.coingecko.com/demo/reference/';
 const rpcDocs='https://solana.com/docs/rpc/http/';
 async function generate(mint,env,fetcher,now){
@@ -71,6 +79,12 @@ async function generate(mint,env,fetcher,now){
   const infoP=core.p.status===429?Promise.resolve({ok:false,status:429}):core.req(infoPath);
   const volP=volPath&&lead.liquidityUsd>0?core.req(volPath):Promise.resolve({ok:false,status:404});
   const [benchmarkRes,accountRes,supplyRes,largestRes,infoRes,volRes]=await Promise.all([benchmarkP,accountP,supplyP,largestP,infoP,volP]);
+  const critical=[benchmarkRes,core.p,infoRes,accountRes,supplyRes,largestRes];
+  if(critical.every(r=>!r.ok)&&critical.some(r=>r.status!==404)){
+    // Never return a successful all-empty report for a full upstream outage.
+    const causes=[...new Set(critical.map(desc))].join(', ');
+    return {error:[503,'SOURCES_UNAVAILABLE','No provider returned usable evidence ('+causes+'). Please try again later.']};
+  }
   const account=accountRes.ok?accountRes.data:null, supply=supplyRes.ok?supplyRes.data:null;
   if(account?.value&&(account.value.data?.parsed?.type!=='mint'||!TOKEN_PROGRAMS.has(account.value.owner)||account.value.data?.parsed?.info?.isInitialized===false)){
     return {error:[422,'NOT_A_TOKEN_MINT','This Solana address is not an initialized SPL Token or Token-2022 mint.']};
@@ -131,17 +145,19 @@ export async function handleRequest(request,env={},deps={}){
   if(path!=='/api/radar')return fail(404,'NOT_FOUND','Unknown API method.');
   const mint=url.searchParams.get('mint');if(url.searchParams.getAll('mint').length!==1||!validMint(mint))return fail(400,'INVALID_MINT','Enter a Solana mint: a base58-encoded, 32-byte public key.');
   const now=Number((deps.now||deps.clock||Date.now)());
-  const store=deps.cache||(deps.fetch?null:cache),flight=deps.fetch?null:pending;
+  const store=deps.cache||(deps.fetch?null:cache);
   const cached=store?.get(mint);if(cached&&now-cached.t<TTL)return reply(cached.result);
   const ip=request.headers.get('cf-connecting-ip')||request.headers.get('x-radar-client')||'local';
-  if(!deps.fetch&&(!allow(ip,now)||flight.size>=12))return fail(429,'BUSY','Read budget reached; wait a minute before requesting another mint.');
+  if(!deps.fetch&&(!allow(ip,now)||active>=12))return fail(429,'BUSY','Read budget reached; wait a minute before requesting another mint.');
+  const tracked=!deps.fetch;if(tracked)active++;
   try{
-    let work=flight?.get(mint);if(!work){work=generate(mint,env,deps.fetch||globalThis.fetch,now);flight?.set(mint,work);}
-    const result=await work;
+    // Keep the native fetch receiver; only plain report data, never in-flight I/O, is shared across requests.
+    const requestFetch=deps.fetch||((input,init)=>globalThis.fetch(input,init));
+    const result=await generate(mint,env,requestFetch,now);
     if(Array.isArray(result.error))return fail(...result.error);
     if(store&&Object.values(result.coverage).some(Boolean))bounded(store,mint,{result,t:now},MAX_CACHE);
     return reply(result);
   }catch{return fail(502,'UPSTREAM_FAILURE','Cannot produce a verified report right now. Please try again later.');}
-  finally{flight?.delete(mint);}
+  finally{if(tracked)active--;}
 }
 export default {fetch:handleRequest};
