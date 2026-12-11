@@ -1,6 +1,6 @@
 # Long Tail Builder Kit audit
 
-Sources checked December 11, 2026. The [official Analytics, Data & Media listing](https://superteam.fun/earn/listing/long-tail-analytics-data-and-media-with-coingecko-data) controls eligibility and submission. Its [Builder Kit](https://faint-thicket-5vqq.here.now/index.html) is an implementation reference, not an additional entry form or a project template to reskin. The public Worker returned a real Analyst-backed JUP report after its first deployment issue was fixed. That individual run did not verify direct Solana RPC or the complete release.
+Sources checked December 11, 2026. The [official Analytics, Data & Media listing](https://superteam.fun/earn/listing/long-tail-analytics-data-and-media-with-coingecko-data) controls eligibility and submission. Its [Builder Kit](https://faint-thicket-5vqq.here.now/index.html) is an implementation reference, not an additional entry form or a project template to reskin. The public Worker returned signed-out Analyst-backed reports for JUP and SAMO. Both reported SPL mint state and parsed supply from Solana mainnet RPC. Indexed concentration was visibly labeled as separate from the unavailable direct largest-account sample.
 
 ## Organizer checklist
 

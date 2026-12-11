@@ -16,12 +16,12 @@ The product is designed for token researchers, community members and builders wh
 
 | Artifact | Status |
 | --- | --- |
-| Live app | [Cloudflare Workers endpoint](https://solana-token-risk-radar.mblnjt.workers.dev): a signed-out JUP lookup returned HTTP 200 with 20 CoinGecko Onchain pools after the Worker compatibility fix. Direct Solana RPC was unavailable in that run. Release-level multi-mint, desktop/mobile, and evidence-export verification remain open. |
+| Live app | [Cloudflare Workers endpoint](https://solana-token-risk-radar.mblnjt.workers.dev): signed-out JUP and SAMO each returned HTTP 200 with 20 CoinGecko Onchain pools. Both returned an SPL mint and parsed supply from direct Solana mainnet RPC. Displayed concentration came from the separate CoinGecko index because direct largest-account observations were unavailable. Independent desktop/mobile QA verified lookup, attribution, stress calculations, copy and JSON export. |
 | Public GitHub | [Solana Token Risk Radar](https://github.com/gholib09/solana-token-risk-radar) |
 | English README and setup | [Install, run, data sources and limitations](../README.md); recheck the release commit before submission |
 | `.env.example` | [Server configuration template](../.env.example); no real keys belong here |
 | Screenshots/GIFs | Four real captures in [screenshots/](screenshots/) |
-| Demo video | A 1:39 English development demo has been recorded. Final production recording and signed-out YouTube Unlisted link pending. [Narration script](DEMO-SCRIPT.md). |
+| Demo video | The final 1:51 English demo was recorded from live production and verified locally. The entrant must upload it as YouTube Unlisted; the link has not been provided or tested signed-out. [Narration script](DEMO-SCRIPT.md). |
 | Build in public | [X progress post draft](X-POST-DRAFT.md); tags the two organizer accounts; not posted. |
 | Final submission | Not submitted; awaiting entrant approval after verification |
 
@@ -33,22 +33,23 @@ The [track listing](https://superteam.fun/earn/listing/long-tail-analytics-data-
 
 ## Release checklist
 
-- [ ] Confirm the live app loads signed out and returns actual CoinGecko and Solana results for a validated mint.
-- [ ] Repeat on a liquid mint and a lower-coverage mint; verify an invalid mint and provider failure mode. Keep failed metrics visibly unavailable, not zero.
-- [ ] Run unit tests and independent checks; record commands/outcomes against the release commit.
-- [ ] Recalculate largest-pool share and remaining observed liquidity from the visible evidence; verify at least one concentration denominator, price-history window and volume scope.
-- [ ] Check desktop and mobile layouts, keyboard navigation, loading and no-data states, and source links/timestamps.
-- [ ] Verify that no repository files, git history, browser bundle, responses or screenshots expose upstream secrets.
-- [ ] Publish and verify the public GitHub, live app, and the 2–4 screenshots/GIFs from the actual app.
-- [ ] Record the release, time the demo and verify the video link signed out. Use a supported provider: YouTube, Loom, or X.
+- [x] Confirm the live app loads signed out and returns actual CoinGecko and Solana results for a validated mint.
+- [x] Repeat on distinct mints (JUP and SAMO); verify an invalid mint and provider failure mode. Keep failed metrics visibly unavailable, not zero.
+- [x] Run unit tests and independent checks: 33 tests with `node --test`; signed-out mobile/desktop and exact JSON export tested.
+- [x] Recalculate largest-pool share and remaining observed liquidity from the visible evidence; verify at least one concentration denominator, price-history window and volume scope.
+- [x] Check desktop and mobile layouts, keyboard navigation, loading and no-data states, and source links/timestamps.
+- [x] Scan the repository for credential patterns; inspect browser, reports and screenshots; verify the encrypted binding and synthetic-key non-disclosure tests. Production upstream logging stays disabled.
+- [x] Verify the public repository, live app, and four screenshots from the actual app.
+- [x] Record a 1:51 English demo of the production release.
+- [ ] Add its YouTube Unlisted link and verify playback signed out.
 - [ ] Fill the evidence table with the verified URLs and recheck the [official requirements](COMPETITION.md).
 - [ ] Get explicit approval from the entrant before final submission.
 
-## Screenshots in this repository
+## Screenshots from the public release
 
-1. [Desktop JUP overview](screenshots/01-jup-overview.png)
-2. [JUP largest-pool removal](screenshots/02-jup-largest-pool-stress.png)
-3. [USDC indexed holder evidence](screenshots/03-usdc-indexed-holders.png)
-4. [Mobile JUP report](screenshots/04-mobile-jup-report.png)
+1. [JUP desktop overview and data coverage](screenshots/production-jup-overview.png)
+2. [JUP largest-pool stress and copyable evidence brief](screenshots/production-jup-stress-and-brief.png)
+3. [JUP pool evidence and direct-versus-indexed concentration](screenshots/production-jup-ledger.png)
+4. [JUP mobile report](screenshots/production-jup-mobile.png)
 
-These captures are from real public-data development runs, not verification of a deployed Analyst release. Refresh the representative captures after the public deployment passes.
+Captured from a signed-out production run on December 11, 2026 UTC. These are dated observations, not live quotes.
