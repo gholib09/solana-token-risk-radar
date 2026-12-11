@@ -25,5 +25,5 @@ export function reportAttribution(d) {
 }
 
 export function usedProviders(d) {
-  return [...new Set(Object.values(reportAttribution(d)).filter(Boolean))];
+  return [...new Set([...Object.values(reportAttribution(d)),feed(d.token?.nameProvider),feed(d.token?.symbolProvider)].filter(Boolean))];
 }
