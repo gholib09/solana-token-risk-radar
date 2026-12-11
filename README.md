@@ -1,8 +1,8 @@
 # Solana Token Risk Radar
 
-A read-only research dashboard for Solana tokens. Paste a mint address to inspect the liquidity, trading activity, price volatility, and token-account concentration behind it. Each indicator should answer three questions: what was measured, where did it come from, and what might the data miss?
+A read-only research dashboard for Solana tokens. Paste a mint address to inspect the liquidity, trading activity, price volatility, and token-account concentration behind it. Each indicator answers three questions: what was measured, where did it come from, and what might the data miss?
 
-**Featured view: liquidity stress.** Where there is pool-level coverage, remove the largest observed pool from the calculation and see how much reported liquidity remains. This is a counterfactual over the observed pools, not a prediction, an executable quote, or an estimate of what would happen to price.
+**Featured view: liquidity stress.** Where there is pool-level coverage, remove the largest observed pool from the calculation and see how much reported liquidity remains. This is a counterfactual over the observed pools, not a prediction, an executable quote, or an estimate of what would happen to price. Use **Copy evidence brief** in that panel for a plain-text citation: mint, UTC observation time, sample size, reported USD reserves before and after the subtraction, data sources and unmeasured indicators. **Preview evidence brief** shows exactly what will be copied; **Export evidence** provides the underlying JSON.
 
 > Research only. This project does not certify a token as safe, give financial advice, or execute transactions. A low measured signal is not an all-clear.
 
@@ -59,11 +59,21 @@ Tools such as [TailWatch](https://www.youtube.com/watch?v=aMc3wtD9PtA) also surf
 
 ## Deployment
 
-The intended deployment is one [Cloudflare Worker on the free plan](https://developers.cloudflare.com/workers/platform/pricing/) serving the browser app and read-only API together. Keep upstream credentials in [Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/), not public variables. Do not enable paid services or attach a billing plan. The public URL will be added only after deployment and a signed-out verification pass.
+The intended deployment is one [Cloudflare Worker on the free plan](https://developers.cloudflare.com/workers/platform/pricing/) serving the browser app and read-only API together. Keep upstream credentials in [Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/), not public variables. Do not enable paid services or attach a billing plan. A signed-out JUP lookup on the [public Worker](https://solana-token-risk-radar.mblnjt.workers.dev) returned real CoinGecko Onchain observations. Provider coverage varies; the report explicitly labels unavailable metrics and the release checklist distinguishes confirmed checks from those still pending.
+
+### Free operation after Analyst access ends
+
+Complimentary Analyst access ends **December 31, 2026**. No paid upgrade is required. Before or when it expires:
+
+1. In the Worker’s **Settings → Variables and Secrets**, delete the expired `COINGECKO_PRO_API_KEY`. If using the generic pair instead, remove the Analyst `COINGECKO_API_KEY` and `COINGECKO_PLAN`. Never paste the value into an issue, chat, frontend setting, build log, or README.
+2. Optionally create a separate [free Demo API key](https://docs.coingecko.com/demo/reference/authentication) and save it in the production Worker as a **Secret** named `COINGECKO_DEMO_API_KEY`. Or leave all CoinGecko key variables unset for keyless public access. Apply the Worker change and start a fresh lookup. Use the provider labels in the resulting report to check the active data sources. Leave overage off and do not enable any paid plan.
+3. Free access has [lower quotas](https://www.coingecko.com/en/api/pricing) and may not expose the same endpoints. In keyless mode GeckoTerminal supplies public pool observations and CoinGecko’s public contract endpoint is queried for the market benchmark; public Solana RPC is independent of either. A free report can be partial. A rate limit is **not** a reason to rotate keys or retry on another host to bypass it.
 
 ## Project notes
 
 - [Competition and data-source references](docs/COMPETITION.md)
+- [Builder Kit audit, reference comparison, and Analyst endpoint candidates](docs/BUILDER-KIT-AUDIT.md)
+- [Production verification checklist](docs/PRODUCTION-CHECKLIST.md)
 - [Submission draft and release checklist](docs/SUBMISSION.md)
 - [Demo run of show](docs/DEMO-SCRIPT.md)
 - [Privacy and data-use notice](docs/PRIVACY-AND-TERMS.md)
