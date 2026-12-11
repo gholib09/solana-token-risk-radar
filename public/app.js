@@ -1,3 +1,5 @@
+import {makeEvidenceBrief} from './evidence-brief.js';
+import {credit,reportAttribution,usedProviders} from './attribution.js';
 'use strict';
 (() => {
   const $ = s => document.querySelector(s);
@@ -9,7 +11,6 @@
     WSOL: 'So11111111111111111111111111111111111111112'
   };
   const input = $('#mint'), scan = $('#scan'), status = $('#status'), report = $('#report');
-  const coinURL = 'https://www.coingecko.com/en/api';
   const validMint = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
   let currentController, generation = 0;
   const consent=$('#data-consent'), termsKey='risk-radar-terms-v1';
@@ -64,13 +65,18 @@
   const note = str => elem('p','empty-note',str);
   const sub = str => elem('p','',str);
   function fact(k,v) {const el=elem('div','fact-row');el.append(elem('span','',k),elem('span','',v));return el;}
-  function provider(label='CoinGecko') {
-    const e = elem('div','provider'); e.append(ext('Data provided by CoinGecko',coinURL));
-    if (label === 'GeckoTerminal') e.append(document.createTextNode(' · Pool data via '), ext('GeckoTerminal','https://www.geckoterminal.com/'));
-    return e;
+  function showSources(parent,...ids) {
+    const sources=[...new Set(ids)].filter(id=>id&&Object.hasOwn(credit,id));
+    if(!sources.length)return;
+    const row=elem('div','provider');
+    sources.forEach((id,i)=>{if(i)row.append(document.createTextNode(' · '));row.append(ext(credit[id].label,credit[id].url));});
+    parent.append(row);
   }
   function card(code, title, id) {const el=elem('article','card');if(id)el.id=id;el.append(tag(code),elem('h3','',title));return el;}
-  function metric(name, value, caption) {const el=elem('div','card metric');el.append(elem('span','metric-label',name),elem('strong',value===U?'unknown':'',value),sub(caption));return el;}
+  function metric(name,value,caption,source) {
+    const el=elem('div','card metric');el.append(elem('span','metric-label',name),elem('strong',value===U?'unknown':'',value),sub(caption));
+    if(value!==U)showSources(el,source);return el;
+  }
   function msg(message,kind='info') {status.replaceChildren();if(message)status.append(elem('div','status-box '+kind,message));}
   function validate(value) {
     if(!validMint.test(value))return false;
@@ -79,7 +85,7 @@
     const nonzero=n ? Math.ceil(n.toString(16).length/2):0;
     return nonzero + (value.match(/^1*/)?.[0].length || 0) === 32;
   }
-  function lead(d,m,c) {
+  function lead(d,m,c,a) {
     const el=elem('div','report-head');
     const h=elem('h2','',text(d.token?.name || d.token?.symbol,'Solana token'));h.id='report-name';h.tabIndex=-1;
     const header=elem('div','head-row');header.append(h);
@@ -90,7 +96,7 @@
     const dl=elem('button','action','Export evidence ↓');dl.type='button';dl.id='export-report';dl.addEventListener('click',()=>{
       const url=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));const a=elem('a');a.href=url;a.download='radar-'+m+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
     });
-    actions.append(share,dl);header.append(actions);el.append(tag('02 / TOKEN EVIDENCE REPORT'),header,elem('p','address',m));
+    actions.append(share,dl);header.append(actions);el.append(tag('02 / TOKEN EVIDENCE REPORT'),header,elem('p','address',m));showSources(el,a.token);
     const obs = date(d.observedAt);const age=obs?(Date.now()-+obs)/60000:null;
     const f=elem('div','meta', 'Observed: '+dt(d.observedAt)+(age!==null && age>30?' · Older observation. Not live tick data.':'')+' · Source update times may differ.');
     const coverage=elem('div','coverage-row'); coverage.id='coverage';
@@ -101,24 +107,37 @@
     if(covered<facets.length)el.append(note(covered===0?'None of the four core measures had sufficient coverage. Check individual observations and their limitations below.':'Partial evidence. Missing sources are not zero values or reassuring signals.'));
     return el;
   }
-  function stress(m) {
+  function briefPanel(report) {
+    const box=elem('div','brief-panel'), brief=makeEvidenceBrief(report), preview=elem('details','brief-preview');
+    const summary=elem('summary','','Preview evidence brief'), body=elem('textarea','brief-text');
+    body.value=brief;body.readOnly=true;body.rows=8;body.setAttribute('aria-label','Plain-text evidence brief');preview.append(summary,body);
+    const action=elem('button','action','Copy evidence brief');action.type='button';action.id='copy-brief';
+    const feedback=elem('span','brief-feedback');feedback.setAttribute('role','status');
+    action.addEventListener('click',async()=>{
+      try{await navigator.clipboard.writeText(brief);feedback.textContent='Evidence brief copied.';}
+      catch{preview.open=true;body.focus();body.select();feedback.textContent='Text selected. Use your device’s Copy command.';}
+    });
+    box.append(action,feedback,preview);return box;
+  }
+  function stress(m,d,a) {
     const el=card('03 / DEPTH STRESS','If the largest pool disappeared','pool-stress');
     const total=num(m.liquidityUsd),remaining=num(m.remainingLiquidityUsd),share=num(m.largestPoolSharePct);
     const v=elem('div','card-headline accent',money(remaining));el.append(v,sub('Observed liquidity remaining outside the largest sampled pool.'));
     if(share!==null && total!==null && total>0){const row=elem('div','stress');const bar=elem('progress');bar.max=100;bar.value=bounded(share,0,100);bar.setAttribute('aria-label','Largest pool share of observed liquidity');
       row.append(bar,fact('Largest pool share',percent(share)),fact('Observed pool reserves',money(total)),fact('Pools in this sample',compact(m.poolCount)));el.append(row);
     }else el.append(note('Insufficient pool coverage to estimate dependence on one venue.'));
-    el.append(sub('A reserve subtraction, not an executable trade, withdrawal forecast, or slippage estimate.'),provider(m.provider));return el;
+    el.append(sub('A reserve subtraction, not an executable trade, withdrawal forecast, or slippage estimate.'));
+    if(remaining!==null)showSources(el,a.market);
+    el.append(briefPanel(d));return el;
   }
   function svg(name,attrs){const el=document.createElementNS('http://www.w3.org/2000/svg',name);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));return el;}
-  function plot(vol,marketProvider) {
+  function plot(vol,a) {
     const isIndex=vol.source==='coingecko_index';
     const seriesName=isIndex?'CoinGecko index quotes':'Pool close history';
-    const plotProvider=isIndex?'CoinGecko':(vol.provider??marketProvider);
     const el=card('04 / PRICE PATH',seriesName,'price-path');
-    if(vol.sourceLabel)el.append(sub(text(vol.sourceLabel)));
     const points=list(vol.points,1200).filter(p=>num(p?.close)!==null&&p.close>0&&date(p.t)).map(p=>({t:+date(p.t),v:p.close})).sort((a,b)=>a.t-b.t);
-    if(points.length<2){el.append(note(text(vol.reason,'Not enough priced observations to plot a series.')),provider(plotProvider));return el;}
+    if(points.length<2){el.append(note(text(vol.reason,'Not enough priced observations to plot a series.')));return el;}
+    if(vol.sourceLabel)el.append(sub(text(vol.sourceLabel)));
     const lo=Math.min(...points.map(p=>p.v)), hi=Math.max(...points.map(p=>p.v)), first=points[0].t, last=points.at(-1).t;
     const g=svg('svg',{class:'chart',viewBox:'0 0 440 106',role:'img','aria-label':'Observed USD price series, from '+price(points[0].v)+' to '+price(points.at(-1).v)});
     for(const y of [20,53,87])g.append(svg('path',{d:'M8 '+y+'H432',class:'scene-grid'}));
@@ -129,20 +148,20 @@
     const labels=elem('div','axis');labels.append(elem('span','',dt(first).replace(/:\d\d UTC$/,' UTC')),elem('span','',dt(last).replace(/:\d\d UTC$/,' UTC')));el.append(labels);
     el.append(fact('Observed price range',price(lo)+' – '+price(hi)),fact('Sampling',text(vol.interval,'Hourly')+' · '+points.length+(isIndex?' quotes':' closes')));
     if(vol.reason)el.append(note(text(vol.reason)));
-    el.append(sub('Timestamps are UTC. Gaps are not interpolated. Volatility uses observed log returns, not a forecast.'),provider(plotProvider));return el;
+    el.append(sub('Timestamps are UTC. Gaps are not interpolated. Volatility uses observed log returns, not a forecast.'));showSources(el,a.volatility);return el;
   }
-  function pools(m) {
+  function pools(m,a) {
     const el=card('05 / VENUE DETAIL','Observed liquidity pools','pools-detail');const rows=list(m.pools,80);
-    if(!rows.length){el.append(note('No observed pool rows to display.'),provider(m.provider));return el;}
+    if(!rows.length){el.append(note('No observed pool rows to display.'));return el;}
     const box=elem('div','table-box'),tab=elem('table','pool-table');const head=elem('thead'),tr=elem('tr');
     for(const c of ['Pool / venue','Reserve','24h volume'])tr.append(elem('th','',c)); head.append(tr);tab.append(head);
     const body=elem('tbody');
     for(const row of rows){const tr=elem('tr'),name=elem('td'),id=text(row?.address),label=text(row?.name || row?.dex,addr(id));const url=safeSource(row?.url);
       name.append(url?ext(label,url):elem('span','',label));
       if(row?.dex)name.append(elem('div','minor-unit',text(row.dex)));tr.append(name,elem('td','',money(row?.liquidityUsd)),elem('td','',money(row?.volume24hUsd)));body.append(tr);
-    }tab.append(body);box.append(tab);el.append(box,provider(m.provider));return el;
+    }tab.append(body);box.append(tab);el.append(box);showSources(el,a.market);return el;
   }
-  function accounts(o,idx,m,source) {
+  function accounts(o,idx,m,a) {
     const el=card('06 / SUPPLY MAP','Account concentration','account-coverage');el.append(sub('RPC balances describe token accounts, not unique wallets or people.'));
     const rows=elem('div','sub-list');
     rows.append(fact('Largest 10 token accounts / supply',percent(o.top10AccountSharePct)),fact('On-chain supply (tokens)',text(o.supply,U)),fact('Solana slot',num(o.slot)===null?U:intFmt.format(o.slot)));
@@ -155,31 +174,45 @@
     const accts=list(o.largestAccounts,20);
     if(accts.length){const det=elem('details','table-details');det.append(elem('summary','', 'View reported token accounts ('+accts.length+')'));
       for(const a of accts)det.append(fact(addr(a?.address),percent(a?.sharePct)));el.append(det);}
-    el.append(elem('h3','', 'Indexed holder observation'),sub('Provider index'+(source?' via '+source:'')+'; not a substitute for RPC token-account balances.'));
+    showSources(el,a.rpc);
+    el.append(elem('h3','', 'Indexed holder observation'),sub('A separate provider index, not a substitute for RPC token-account balances.'));
     el.append(fact('Indexed holders',num(idx.count)===null?U:intFmt.format(idx.count)),fact('Indexed top 10 share',percent(idx.top10SharePct)),fact('Index timestamp',dt(idx.updatedAt)));
-    if(idx.reason)el.append(sub(text(idx.reason)));el.append(provider(source));return el;
+    if(idx.reason)el.append(sub(text(idx.reason)));showSources(el,a.indexed);return el;
   }
-  function benchmark(b) {
+  function benchmark(b,a) {
     const el=card('07 / CROSS-CHECK','Two views of price','benchmark');el.append(sub('Compare CoinGecko’s indexed token quote with a DEX pool observation. Differences may reflect timing, market coverage, or thin liquidity.'));
-    el.append(fact('CoinGecko token quote',price(b.coingeckoPriceUsd)),fact('Sampled pool quote',price(b.poolPriceUsd)),fact('Pool minus index / index',percent(b.deltaPct)),fact('Index quote update',dt(b.updatedAt)),provider());return el;
+    el.append(fact('CoinGecko token quote',price(b.coingeckoPriceUsd)),fact('Index quote update',dt(b.updatedAt)));showSources(el,a.benchmarkIndex);
+    el.append(fact('Sampled pool quote',price(b.poolPriceUsd)));showSources(el,a.benchmarkPool);
+    el.append(fact('Pool minus index / index',percent(b.deltaPct)));return el;
   }
-  function evidence(d) {
-    const el=elem('section','evidence');el.id='evidence';el.append(tag('08 / READING NOTES'),elem('h3','','Signals and provenance'));
+  function evidence(d,a) {
+    const el=elem('section','evidence');el.id='evidence';el.append(tag('08 / READING NOTES'),elem('h3','','Signals and provenance'),elem('p','signals-credit','Signals calculated by Risk Radar, not CoinGecko scores.'));
     const signals=elem('div','signals');for(const s of list(d.signals,24)){if(!s)continue;const signal=elem('article','signal');let lvl=text(s.level,'Unknown');
       const val=num(s.value)===null ? U : (s.id==='reserve'?money(s.value):s.id==='turnover'?decFmt.format(s.value)+'×':percent(s.value));
-      signal.append(elem('b','',text(s.label,'Signal')+' · '+val),elem('span','pill '+(/high|elevated|warn|miss|unknown|thin|flag/i.test(lvl)?'warn':''),lvl),sub(text(s.reason,'No explanation available.')));signals.append(signal);}
+      signal.append(elem('b','',text(s.label,'Signal')+' · '+val),elem('span','pill '+(/high|elevated|warn|miss|unknown|thin|flag/i.test(lvl)?'warn':''),lvl),sub(text(s.reason,'No explanation available.')));
+      if(val!==U)showSources(signal,s.id==='volatility'?a.volatility:s.id==='concentration'?(num(d.onchain?.top10AccountSharePct)!==null?a.rpc:a.indexed):a.market);
+      signals.append(signal);}
     if(!signals.children.length)signals.append(note('No interpretable signals for this observation.'));el.append(signals);
     const warns=list(d.warnings,30);if(warns.length){let ul=elem('ul','notices');for(const w of warns){if(typeof w==='string')ul.append(elem('li','',text(w)));}el.append(ul);}
     const sources=elem('details','sources');sources.id='sources';sources.append(elem('summary','','Data sources and links'));
-    const ul=elem('ul');for(const s of list(d.sources,35)){const label=text(s?.label,'Data source');const url=safeSource(s?.url);const li=elem('li');li.append(url?ext(label+'',url):elem('span','',label));ul.append(li);}
-    const li=elem('li');li.append(ext('CoinGecko API attribution',coinURL));ul.append(li);sources.append(ul);el.append(sources);return el;
+    const ul=elem('ul');
+    for(const id of usedProviders(d)){const p=credit[id],li=elem('li');li.append(ext(p.label,p.url));ul.append(li);}
+    if(ul.children.length){sources.append(ul);el.append(sources);}
+    return el;
   }
   function render(d,m) {
     const mk=d.market||{},vol=d.volatility||{},o=d.onchain||{},cov=d.coverage||{},idx=d.indexedHolders||{};
-    const b=d.benchmark||{},metrics=elem('div','metrics'); metrics.id='metrics';
-    metrics.append(metric('Observed pool liquidity',money(mk.liquidityUsd),'USD reserves across sampled pools'),metric('Observed 24h volume',money(mk.volume24hUsd),'USD turnover across sampled pools'),metric('Realized volatility',percent(vol.pct),(vol.source==='coingecko_index'?'CoinGecko hourly index · 24h scale':'Hourly pool returns · 24h scale')),(num(o.top10AccountSharePct)===null && num(idx.top10SharePct)!==null ? metric('Indexed top 10 share',percent(idx.top10SharePct),'Provider index · not Solana RPC') : metric('Token account top 10',percent(o.top10AccountSharePct),'RPC accounts as % of supply')));
-    const g1=elem('div','report-grid'),g2=elem('div','report-grid');g1.append(stress(mk),plot(vol,mk.provider));g2.append(pools(mk),accounts(o,idx,m,idx.provider ?? mk.provider));
-    report.replaceChildren(lead(d,m,cov),metrics,provider(mk.provider),g1,g2,benchmark(b),evidence(d),elem('p','report-note',text(d.disclaimer,'Observations are not an audit, recommendation, or guarantee of token safety.')));
+    const b=d.benchmark||{},a=reportAttribution(d),metrics=elem('div','metrics');metrics.id='metrics';
+    metrics.append(
+      metric('Observed pool liquidity',money(mk.liquidityUsd),'USD reserves across sampled pools',a.market),
+      metric('Observed 24h volume',money(mk.volume24hUsd),'USD turnover across sampled pools',a.market),
+      metric('Realized volatility',percent(vol.pct),vol.source==='coingecko_index'?'CoinGecko hourly index · 24h scale':'Hourly pool returns · 24h scale',a.volatility),
+      num(o.top10AccountSharePct)===null && num(idx.top10SharePct)!==null
+        ? metric('Indexed top 10 share',percent(idx.top10SharePct),'Provider index · not Solana RPC',a.indexed)
+        : metric('Token account top 10',percent(o.top10AccountSharePct),'RPC accounts as % of supply',a.rpc));
+    const g1=elem('div','report-grid'),g2=elem('div','report-grid');
+    g1.append(stress(mk,d,a),plot(vol,a));g2.append(pools(mk,a),accounts(o,idx,m,a));
+    report.replaceChildren(lead(d,m,cov,a),metrics,g1,g2,benchmark(b,a),evidence(d,a),elem('p','report-note',text(d.disclaimer,'Observations are not an audit, recommendation, or guarantee of token safety.')));
     document.body.classList.add('has-report');$('#intro').hidden=true;report.hidden=false;
   }
   function clearReport(){report.hidden=true;report.replaceChildren();document.body.classList.remove('has-report');$('#intro').hidden=false;}

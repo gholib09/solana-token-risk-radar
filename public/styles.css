@@ -11,3 +11,8 @@ body.has-report .hero{padding:24px 0 17px;display:block}body.has-report .hero h1
 
 /* Geometry instead of a font-dependent north-east arrow. */
 a[target="_blank"]::after,.quick button::after,#scan:not([disabled])::after,.mast-right a::after{content:"";display:inline-block;width:.68em;height:.68em;vertical-align:.06em;margin-left:.36em;background:currentColor;clip-path:polygon(10% 5%,98% 5%,98% 92%,82% 92%,82% 34%,15% 99%,2% 86%,68% 21%,10% 21%)}.quick button::after{color:var(--accent)}.mast-right a::after{transform:rotate(90deg)}
+
+.brief-panel{margin:13px 0;padding-top:12px;border-top:1px solid var(--stroke)}.brief-panel .action{border-color:#91ae69;color:var(--accent)}.brief-feedback{color:var(--sub);font-size:.8rem;margin-left:8px}.brief-preview summary{font-size:.8rem;color:var(--muted);min-height:30px;display:list-item;cursor:pointer;padding-top:6px}.brief-text{box-sizing:border-box;display:block;width:100%;min-height:8rem;padding:9px;resize:vertical;font: .8rem/1.6 var(--mono);background:var(--bg,#111a18);color:var(--sub);border:1px solid var(--stroke);border-radius:5px}.brief-text:focus-visible{outline:2px solid var(--accent)}
+
+.provider{margin:7px 0 3px;overflow-wrap:anywhere}.signal>.provider{grid-column:1/-1;margin:1px 0 0}
+.signals-credit{color:var(--sub);font-size:.82rem;margin:0 0 8px}
