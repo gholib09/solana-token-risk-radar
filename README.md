@@ -80,9 +80,9 @@ Complimentary Analyst access ends **December 31, 2026**. No paid upgrade is requ
 
 ## Screenshots
 
-Captures from real public-data lookups (not live quotes). Provider coverage can vary.
+Four images from a real signed-out production run (dated observations, not live quotes):
 
-- [JUP overview](docs/screenshots/01-jup-overview.png)
-- [JUP largest-pool stress scenario](docs/screenshots/02-jup-largest-pool-stress.png)
-- [USDC indexed holders and provenance](docs/screenshots/03-usdc-indexed-holders.png)
-- [Mobile JUP report](docs/screenshots/04-mobile-jup-report.png)
+- [JUP desktop overview and coverage](docs/screenshots/production-jup-overview.png)
+- [Largest-pool removal and evidence brief](docs/screenshots/production-jup-stress-and-brief.png)
+- [Observed pools and direct-versus-indexed holder evidence](docs/screenshots/production-jup-ledger.png)
+- [JUP mobile report](docs/screenshots/production-jup-mobile.png)
