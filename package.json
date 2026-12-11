@@ -1,0 +1,9 @@
+{
+  "name": "solana-token-risk-radar",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Read-only evidence-led Solana token research using CoinGecko and the Solana ledger.",
+  "type": "module",
+  "engines": {"node": ">=22.9.0"},
+  "scripts": {"start": "node --env-file-if-exists=.env server.mjs", "test": "node --test"}
+}

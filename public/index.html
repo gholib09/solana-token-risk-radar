@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#111a18">
+<meta name="description" content="An evidence-first research instrument for Solana token markets. Inspect observed pool depth, activity, volatility, and account concentration.">
+<title>Solana Token Risk Radar · Market evidence</title>
+<link rel="stylesheet" href="./styles.css">
+<link rel="icon" type="image/svg+xml" href="./radar.svg">
+<script src="./app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to analysis</a>
+<header class="mast"><div class="shell mast-inner">
+  <a class="brand" href="./" aria-label="Solana Token Risk Radar home"><img src="./radar.svg" alt="" width="34" height="34"><strong>Risk Radar</strong><span class="brand-tag">SOLANA</span></a>
+  <div class="mast-right"><span class="network"><i></i> MAINNET</span><a href="#method">Methodology </a></div>
+</div></header>
+<main id="main" class="shell">
+  <section class="hero" id="hero">
+   <div><div class="eyebrow"><span class="mini-line"></span> ONCHAIN RESEARCH / MARKET STRUCTURE</div>
+   <h1>Solana Token<br><em>Risk Radar.</em></h1>
+   <p class="lead">See where liquidity sits, how prices move, and which accounts dominate supply. Inspect the evidence behind every signal.</p></div>
+   <div class="scope-art" aria-hidden="true">
+    <svg viewBox="0 0 360 210" focusable="false">
+     <defs><pattern id="dots" x="0" y="0" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".85" fill="#35483e"/></pattern><linearGradient id="beam" x1="0" x2="1" y1="0" y2="0"><stop stop-color="#c9ef8b" stop-opacity=".02"/><stop offset="1" stop-color="#c9ef8b" stop-opacity=".22"/></linearGradient></defs>
+     <rect width="360" height="210" fill="url(#dots)"/>
+     <g transform="translate(185 104)" fill="none" stroke="#45594c"><circle r="82"/><circle r="62"/><circle r="42"/><circle r="22"/><path d="M-104 0H102M0 -98V97" stroke-dasharray="2 6"/><path d="M-59-59L59 59M-59 59L59 -59" stroke-dasharray="2 6"/><path d="M0 0L68-46A82 82 0 0 1 82 1Z" fill="url(#beam)" stroke="none"/><path d="M0 0L68-46" stroke="#c9ef8b"/><circle r="4" fill="#c9ef8b" stroke="none"/></g>
+     <path d="M12 25v-12h12M336 13h12v12M12 185v12h12M336 197h12v-12" stroke="#5d7661" fill="none"/>
+    </svg>
+    <div>SIGNAL FRAMEWORK <span>◇</span> RDR / 01</div>
+   </div>
+  </section>
+  <section class="search-panel" aria-labelledby="scan-title">
+   <div class="eyebrow" id="scan-title"><span class="step-box">01</span> INSPECT A SOLANA MINT</div>
+   <form id="scan-form" novalidate>
+    <label class="sr" for="mint">Solana token mint address</label>
+    <div class="field"><span class="field-prompt" aria-hidden="true">⌕</span><input type="text" id="mint" name="mint" placeholder="Paste a Solana mint address" spellcheck="false" autocapitalize="none" autocomplete="off" maxlength="96" aria-describedby="mint-hint"></div>
+    <button type="submit" id="scan" class="primary">Analyze mint</button>
+   </form>
+   <div class="quick"><span>Try a mint</span><button type="button" data-sample="SAMO" title="Samoyedcoin: an example of a smaller Solana market">SAMO</button><button type="button" data-sample="JUP">JUP</button><button type="button" data-sample="USDC">USDC</button><button type="button" data-sample="WSOL">Wrapped SOL</button></div>
+   <div class="consent-line"><input id="data-consent" type="checkbox" aria-describedby="consent-terms"><label for="data-consent">I agree to the data-use terms.</label> <a id="consent-terms" href="./terms.html" target="_blank" rel="noopener noreferrer">Read terms &amp; privacy</a></div>
+   <div class="hint" id="mint-hint">Read-only. Never enter a private key or seed phrase.</div>
+  </section>
+  <div id="status" role="status" aria-live="polite" aria-atomic="true"></div>
+  <section id="intro" aria-label="Analysis framework">
+   <div class="section-legend"><span class="eyebrow">WHAT THE RADAR READS</span><span class="rule"></span><span class="mono minor">FIELD NOTES / 01–03</span></div>
+   <div class="intro-grid">
+    <article><span class="glyph">≋</span><span class="mono minor">01 / DEPTH</span><h2>Liquidity resilience</h2><p>Remove the biggest observed pool on paper. How much reserve would still be visible?</p></article>
+    <article><span class="glyph">⌁</span><span class="mono minor">02 / ACTIVITY</span><h2>Volume &amp; volatility</h2><p>Pair reported turnover with an observed price path. Movement and depth tell different stories.</p></article>
+    <article><span class="glyph">◉</span><span class="mono minor">03 / SUPPLY</span><h2>Account concentration</h2><p>See the share held in the largest token accounts. An account is not necessarily an individual holder.</p></article>
+   </div>
+  </section>
+  <section id="report" hidden aria-labelledby="report-name"></section>
+  <section id="method" class="method" aria-labelledby="method-title">
+    <div class="eyebrow"><span class="step-box">M</span> METHODOLOGY</div>
+    <h2 id="method-title">What counts as evidence?</h2>
+    <div class="methods">
+      <details><summary>01 <span>Market coverage</span></summary><p>Liquidity and 24-hour volume refer to the pools returned by the data provider for this Solana mint, not all venues or centralized exchanges. Dollar reserves are a proxy for depth, not an executable quote.</p></details>
+      <details><summary>02 <span>Remove the largest pool</span></summary><p>Subtract the largest observed reserve from the sample’s total observed liquidity. This descriptive stress test shows reliance on one venue, not a prediction of withdrawal or price impact.</p></details>
+      <details><summary>03 <span>Concentration and uncertainty</span></summary><p>Largest Solana token accounts can belong to vaults, exchanges, or the same owner. Their share is not unique-owner concentration. Unknown observations are shown as unavailable, never as zero or low risk. Read the report’s evidence and caveats before drawing conclusions.</p></details>
+      <details><summary>04 <span>Privacy, data use and terms</span></summary><p>This read-only tool has no wallet sign-in or trade execution. Only submit public mint addresses. Mint lookups use CoinGecko, GeckoTerminal where available, and Solana RPC. A shared report URL contains the mint address; opening it requests a new observation. No API keys are requested in this interface. This tool does not guarantee token safety and is not affiliated with or endorsed by these providers. <a href="https://www.coingecko.com/en/api_terms" target="_blank" rel="noopener noreferrer">Read the CoinGecko API terms</a>.</p></details>
+    </div>
+  </section>
+</main>
+<footer class="shell footer"><span>Risk Radar <b>/</b> Research instrument</span><span><a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer">Data provided by CoinGecko</a> · Solana RPC</span><span><a href="./terms.html">Terms &amp; privacy</a> · Not investment advice.</span></footer>
+<noscript><p>This research instrument requires JavaScript to request token data.</p></noscript>
+</body></html>
