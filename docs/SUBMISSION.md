@@ -18,10 +18,10 @@ The product is designed for token researchers, community members and builders wh
 | --- | --- |
 | Live app | [Cloudflare Workers endpoint](https://solana-token-risk-radar.mblnjt.workers.dev): signed-out JUP and SAMO each returned HTTP 200 with 20 CoinGecko Onchain pools. Both returned an SPL mint and parsed supply from direct Solana mainnet RPC. Displayed concentration came from the separate CoinGecko index because direct largest-account observations were unavailable. Independent desktop/mobile QA verified lookup, attribution, stress calculations, copy and JSON export. |
 | Public GitHub | [Solana Token Risk Radar](https://github.com/gholib09/solana-token-risk-radar) |
-| English README and setup | [Install, run, data sources and limitations](../README.md); recheck the release commit before submission |
+| English README and setup | [Install, run, data sources and limitations](../README.md) |
 | `.env.example` | [Server configuration template](../.env.example); no real keys belong here |
 | Screenshots/GIFs | Four real captures in [screenshots/](screenshots/) |
-| Demo video | [YouTube Unlisted demo](https://youtu.be/buNWkXDB0nM), 1:51, in English, recorded from live production. YouTube displays the Unlisted badge; signed-out playback is still to be confirmed. [Narration script](DEMO-SCRIPT.md). |
+| Demo video | [YouTube Unlisted demo](https://youtu.be/buNWkXDB0nM), 1:51, in English, recorded from live production. YouTube displays the Unlisted badge. Signed-out playback was confirmed on December 12, 2026. [Narration script](DEMO-SCRIPT.md). |
 | Build in public | [X progress post draft](X-POST-DRAFT.md); tags the two organizer accounts; not posted. |
 | Final submission | Not submitted; awaiting entrant approval after verification |
 
@@ -42,8 +42,8 @@ The [track listing](https://superteam.fun/earn/listing/long-tail-analytics-data-
 - [x] Verify the public repository, live app, and four screenshots from the actual app.
 - [x] Record a 1:51 English demo of the production release.
 - [x] Add the YouTube Unlisted demo link.
-- [ ] Verify playback while signed out.
-- [ ] Fill the evidence table with the verified URLs and recheck the [official requirements](COMPETITION.md).
+- [x] Verify playback while signed out (entrant’s Incognito check, Dec 12, 2026).
+- [x] Fill the evidence table with the verified URLs and recheck the [official requirements](COMPETITION.md).
 - [ ] Get explicit approval from the entrant before final submission.
 
 ## Screenshots from the public release
