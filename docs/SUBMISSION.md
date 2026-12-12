@@ -12,6 +12,19 @@ The main question the dashboard asks is simple: **how much observed liquidity re
 
 The product is designed for token researchers, community members and builders who need a quick first pass before looking deeper. There is no wallet connection, order placement, token endorsement or security guarantee. The liquidity view is a counterfactual across observed pools; it does not predict price impact or executable depth.
 
+## Case study: JUP vs SAMO without their largest pools
+
+**A higher share remaining does not mean more dollars remain.** In these two scans, SAMO retained 63.64% of its sampled reserves, versus 55.35% for JUP. Yet JUP retained about $1.67M versus $132.85K for SAMO. Percentage dependence and absolute reserves answer different questions; neither is a token safety signal.
+
+| Mint | Report time, Dec 12, 2026 (UTC) | Sampled pools | Observed reserves | Largest pool share | Observed reserves remaining |
+| --- | --- | ---: | ---: | ---: | ---: |
+| JUP | 02:41:51 | 20 | $3.02M | 44.65% | $1.67M (55.35%) |
+| SAMO | 02:41:58 | 20 | $208.75K | 36.36% | $132.85K (63.64%) |
+
+**Source:** [Powered by CoinGecko API](https://www.coingecko.com/en/api), as displayed in the production Risk Radar. The dates are report observation times, not synchronized upstream updates. Values are rounded as shown in the app. Each row subtracts the largest pool by USD reserve from that mint’s sampled reserves; the remaining percentage is 100% minus that pool’s share. The sample is not all liquidity. These are dated observations, not executable depth, a slippage estimate, or evidence that either token is safe.
+
+**Try it in under a minute:** Open the [live app](https://solana-token-risk-radar.mblnjt.workers.dev), review and accept its data-use terms, and select **JUP**, then **SAMO**. For each result, open **If the largest pool disappeared** and use **Copy evidence brief** for the timestamped sources and caveats. Current values will differ from this snapshot; the video was recorded on a separate run.
+
 ## Evidence and links
 
 | Artifact | Status |
