@@ -21,7 +21,7 @@ The product is designed for token researchers, community members and builders wh
 | English README and setup | [Install, run, data sources and limitations](../README.md); recheck the release commit before submission |
 | `.env.example` | [Server configuration template](../.env.example); no real keys belong here |
 | Screenshots/GIFs | Four real captures in [screenshots/](screenshots/) |
-| Demo video | The final 1:51 English demo was recorded from live production and verified locally. The entrant must upload it as YouTube Unlisted; the link has not been provided or tested signed-out. [Narration script](DEMO-SCRIPT.md). |
+| Demo video | [YouTube Unlisted demo](https://youtu.be/buNWkXDB0nM), 1:51, in English, recorded from live production. YouTube displays the Unlisted badge; signed-out playback is still to be confirmed. [Narration script](DEMO-SCRIPT.md). |
 | Build in public | [X progress post draft](X-POST-DRAFT.md); tags the two organizer accounts; not posted. |
 | Final submission | Not submitted; awaiting entrant approval after verification |
 
@@ -41,7 +41,8 @@ The [track listing](https://superteam.fun/earn/listing/long-tail-analytics-data-
 - [x] Scan the repository for credential patterns; inspect browser, reports and screenshots; verify the encrypted binding and synthetic-key non-disclosure tests. Production upstream logging stays disabled.
 - [x] Verify the public repository, live app, and four screenshots from the actual app.
 - [x] Record a 1:51 English demo of the production release.
-- [ ] Add its YouTube Unlisted link and verify playback signed out.
+- [x] Add the YouTube Unlisted demo link.
+- [ ] Verify playback while signed out.
 - [ ] Fill the evidence table with the verified URLs and recheck the [official requirements](COMPETITION.md).
 - [ ] Get explicit approval from the entrant before final submission.
 
